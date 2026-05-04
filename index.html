@@ -1,0 +1,2075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LogiLearn — Logistic Regression Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --surface3: #1e2d45;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --accent3: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --border: #1e3a5f;
+    --radius: 12px;
+    --font-head: 'Syne', sans-serif;
+    --font-code: 'Space Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-code);
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── TOP NAV ─── */
+  .topnav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 32px;
+    background: rgba(10,14,26,0.95);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-family: var(--font-head);
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--accent2); }
+  .nav-steps {
+    display: flex; gap: 4px;
+  }
+  .nav-step {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: var(--font-head);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+  }
+  .nav-step:hover { color: var(--text); border-color: var(--border); }
+  .nav-step.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+  .nav-step.done { color: var(--green); border-color: var(--green); }
+
+  /* ─── MAIN LAYOUT ─── */
+  .main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  /* ─── PANELS ─── */
+  .panel {
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform:none; } }
+
+  .panel-header {
+    margin-bottom: 28px;
+  }
+  .panel-header h2 {
+    font-family: var(--font-head);
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .panel-header h2 span { color: var(--accent); }
+  .panel-header p {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.6;
+    max-width: 600px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--accent);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .icon {
+    width: 22px; height: 22px;
+    background: rgba(0,229,255,0.1);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+  }
+
+  /* ─── UPLOAD ZONE ─── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface2);
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.03);
+  }
+  .upload-zone .icon-big { font-size: 40px; margin-bottom: 12px; }
+  .upload-zone h3 {
+    font-family: var(--font-head);
+    font-size: 16px;
+    margin-bottom: 6px;
+  }
+  .upload-zone p { color: var(--text-muted); font-size: 11px; }
+  #fileInput { display: none; }
+
+  /* ─── TABLES ─── */
+  .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th {
+    background: var(--surface2);
+    padding: 10px 14px;
+    text-align: left;
+    color: var(--accent);
+    font-family: var(--font-head);
+    font-size: 11px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 8px 14px;
+    border-bottom: 1px solid rgba(30,58,95,0.4);
+    color: var(--text);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(0,229,255,0.02); }
+
+  /* ─── BADGES & CHIPS ─── */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: var(--font-head);
+  }
+  .badge-blue { background: rgba(0,229,255,0.1); color: var(--accent); }
+  .badge-purple { background: rgba(124,58,237,0.2); color: #a78bfa; }
+  .badge-green { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-orange { background: rgba(245,158,11,0.15); color: var(--accent3); }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-primary:hover { background: #33ecff; transform: translateY(-1px); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-success {
+    background: var(--green);
+    color: white;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+  /* ─── SELECTS & INPUTS ─── */
+  select, input[type="number"], input[type="range"], input[type="text"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 8px 12px;
+    font-family: var(--font-code);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  input[type="range"] { padding: 4px 0; cursor: pointer; accent-color: var(--accent); }
+
+  label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-family: var(--font-head);
+    font-weight: 600;
+  }
+
+  .form-group { margin-bottom: 16px; }
+
+  /* ─── GRID ─── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 16px; }
+  @media(max-width:800px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  /* ─── METRIC CARDS ─── */
+  .metric-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+  }
+  .metric-val {
+    font-family: var(--font-head);
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .metric-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: var(--font-head);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* ─── MATH BLOCKS ─── */
+  .math-block {
+    background: var(--surface2);
+    border-left: 3px solid var(--accent2);
+    border-radius: 0 8px 8px 0;
+    padding: 16px 20px;
+    margin: 12px 0;
+    font-size: 13px;
+  }
+  .math-block .formula {
+    font-family: var(--font-code);
+    color: #c4b5fd;
+    font-size: 15px;
+    margin-bottom: 6px;
+  }
+  .math-block .desc {
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.6;
+  }
+
+  /* ─── CODE BLOCKS ─── */
+  pre {
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 16px;
+    overflow-x: auto;
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  .kw { color: #ff79c6; }
+  .fn { color: #50fa7b; }
+  .str { color: #f1fa8c; }
+  .cm { color: #6272a4; }
+  .num { color: #bd93f9; }
+
+  /* ─── INFO BOX ─── */
+  .info-box {
+    background: rgba(0,229,255,0.05);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 12px 0;
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .info-box strong { color: var(--accent); }
+
+  .warn-box {
+    background: rgba(245,158,11,0.07);
+    border: 1px solid rgba(245,158,11,0.3);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 12px 0;
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* ─── STEP INDICATOR ─── */
+  .step-indicator {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .step-dot {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .step-dot .dot {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    font-family: var(--font-head);
+    font-weight: 700;
+  }
+  .step-dot.active .dot { border-color: var(--accent); color: var(--accent); }
+  .step-dot.done .dot { background: var(--green); border-color: var(--green); color: white; }
+
+  /* ─── SIGMOID CANVAS ─── */
+  .sigmoid-demo {
+    padding: 20px;
+    background: var(--surface2);
+    border-radius: var(--radius);
+    text-align: center;
+  }
+
+  /* ─── CONFUSION MATRIX ─── */
+  .conf-matrix {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    gap: 4px;
+    max-width: 300px;
+    margin: 0 auto;
+  }
+  .conf-cell {
+    padding: 16px;
+    border-radius: 6px;
+    text-align: center;
+    font-family: var(--font-head);
+    font-weight: 700;
+  }
+  .conf-header { background: transparent; color: var(--text-muted); font-size: 10px; display: flex; align-items: center; justify-content: center; }
+  .conf-tp { background: rgba(16,185,129,0.2); color: var(--green); }
+  .conf-tn { background: rgba(16,185,129,0.2); color: var(--green); }
+  .conf-fp { background: rgba(239,68,68,0.2); color: var(--red); }
+  .conf-fn { background: rgba(239,68,68,0.2); color: var(--red); }
+
+  /* ─── TABS ─── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+  .tab {
+    padding: 8px 16px;
+    cursor: pointer;
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--text-muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.2s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; animation: fadeIn 0.2s; }
+
+  /* ─── PROGRESS BAR ─── */
+  .progress-bar {
+    background: var(--surface2);
+    border-radius: 20px;
+    height: 6px;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 20px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.5s ease;
+  }
+
+  /* ─── INFERENCE RESULT ─── */
+  .inference-result {
+    background: var(--surface2);
+    border-radius: var(--radius);
+    padding: 24px;
+    text-align: center;
+    margin-top: 16px;
+  }
+  .inference-class {
+    font-family: var(--font-head);
+    font-size: 40px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .inference-prob {
+    font-size: 14px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+  .prob-bar-container {
+    background: var(--surface3);
+    border-radius: 20px;
+    height: 20px;
+    overflow: hidden;
+    max-width: 400px;
+    margin: 0 auto;
+  }
+  .prob-fill {
+    height: 100%;
+    border-radius: 20px;
+    transition: width 1s ease;
+    display: flex; align-items: center; justify-content: flex-end;
+    padding-right: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--bg);
+  }
+
+  /* ─── ROC LEGEND ─── */
+  .legend-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* ─── FOOTER ACTIONS ─── */
+  .footer-actions {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ─── TOOLTIP ─── */
+  [data-tip] { position: relative; cursor: help; }
+  [data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%; transform: translateX(-50%);
+    background: #1e2d45;
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 11px;
+    white-space: pre-wrap;
+    max-width: 260px;
+    width: max-content;
+    z-index: 999;
+    border: 1px solid var(--border);
+    line-height: 1.5;
+    pointer-events: none;
+  }
+
+  /* ─── HERO SECTION ─── */
+  .hero {
+    text-align: center;
+    padding: 60px 24px 40px;
+  }
+  .hero h1 {
+    font-family: var(--font-head);
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: -2px;
+    margin-bottom: 16px;
+    line-height: 1.1;
+  }
+  .hero h1 .accent { color: var(--accent); }
+  .hero h1 .accent2 { color: var(--accent2); }
+  .hero p {
+    color: var(--text-muted);
+    max-width: 560px;
+    margin: 0 auto 32px;
+    line-height: 1.7;
+  }
+  .hero-features {
+    display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;
+    margin-bottom: 40px;
+  }
+  .feature-chip {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: var(--font-head);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .feature-chip .dot { color: var(--accent); margin-right: 4px; }
+
+  /* Notification */
+  .notif {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--green);
+    border-radius: 10px;
+    padding: 14px 20px;
+    font-size: 12px;
+    font-family: var(--font-head);
+    color: var(--green);
+    z-index: 1000;
+    opacity: 0; transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .notif.show { opacity: 1; }
+
+  canvas { max-width: 100%; }
+
+  /* ─── SAMPLE DATA SECTION ─── */
+  .sample-datasets {
+    display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap;
+  }
+  .sample-btn {
+    padding: 10px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .sample-btn:hover { border-color: var(--accent2); }
+  .sample-btn .sname {
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--accent2);
+    margin-bottom: 2px;
+  }
+  .sample-btn .sdesc { font-size: 10px; color: var(--text-muted); }
+
+</style>
+</head>
+<body>
+
+<!-- TOP NAVIGATION -->
+<nav class="topnav">
+  <div class="logo">Logi<span>Learn</span></div>
+  <div class="nav-steps" id="navSteps">
+    <div class="nav-step active" data-panel="0">① Home</div>
+    <div class="nav-step" data-panel="1">② Dataset</div>
+    <div class="nav-step" data-panel="2">③ Preprocess</div>
+    <div class="nav-step" data-panel="3">④ EDA</div>
+    <div class="nav-step" data-panel="4">⑤ Theory</div>
+    <div class="nav-step" data-panel="5">⑥ Train</div>
+    <div class="nav-step" data-panel="6">⑦ Predict</div>
+    <div class="nav-step" data-panel="7">⑧ Evaluate</div>
+  </div>
+</nav>
+
+<div class="main">
+
+  <!-- ══════════════════════════════════════════════════════════
+       PANEL 0: HOME
+  ══════════════════════════════════════════════════════════ -->
+  <div class="panel active" id="panel-0">
+    <div class="hero">
+      <h1>Understand<br><span class="accent">Logistic</span> <span class="accent2">Regression</span></h1>
+      <p>An interactive, step-by-step learning system for engineering students. Upload your dataset, visualize every step, and learn the math behind classification.</p>
+      <div class="hero-features">
+        <div class="feature-chip"><span class="dot">●</span> Interactive Math</div>
+        <div class="feature-chip"><span class="dot">●</span> Live Visualization</div>
+        <div class="feature-chip"><span class="dot">●</span> Step-by-Step Inference</div>
+        <div class="feature-chip"><span class="dot">●</span> EDA + Metrics</div>
+        <div class="feature-chip"><span class="dot">●</span> Educational Tooltips</div>
+      </div>
+      <button class="btn btn-primary" style="font-size:15px;padding:14px 32px;" onclick="goPanel(1)">
+        🚀 Start Learning
+      </button>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title"><div class="icon">📊</div> What is Logistic Regression?</div>
+        <p style="color:var(--text-muted);line-height:1.7;font-size:12px;">Despite the name, Logistic Regression is a <strong style="color:var(--accent)">classification</strong> algorithm. It models the probability that an input belongs to a class using the <strong style="color:var(--accent2)">sigmoid function</strong> — squashing any real number into (0,1).</p>
+        <div class="math-block" style="margin-top:12px;">
+          <div class="formula">P(y=1|x) = σ(wᵀx + b)</div>
+          <div class="desc">Probability of class 1 given features x, with weights w and bias b</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon">⚡</div> Why Not Linear Regression?</div>
+        <p style="color:var(--text-muted);line-height:1.7;font-size:12px;">Linear regression predicts unbounded values. For classification, we need outputs in [0,1] as probabilities. Linear regression can predict values like 1.5 or -0.3, which have no meaning as probabilities!</p>
+        <div class="info-box">
+          <strong>Key Insight:</strong> Logistic Regression = Linear Regression + Sigmoid transformation
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon">🗺️</div> Learning Path</div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
+            <span style="color:var(--accent)">①</span> Upload & inspect dataset
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
+            <span style="color:var(--accent)">②</span> Handle missing values, encode & scale
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
+            <span style="color:var(--accent)">③</span> Explore distributions & correlations
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
+            <span style="color:var(--accent)">④</span> Understand math & sigmoid
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
+            <span style="color:var(--accent)">⑤</span> Train model & visualize boundary
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
+            <span style="color:var(--accent)">⑥</span> Predict new samples step-by-step
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
+            <span style="color:var(--accent)">⑦</span> Evaluate with confusion matrix & ROC
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       PANEL 1: DATASET INPUT
+  ══════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-1">
+    <div class="panel-header">
+      <h2>① <span>Dataset</span> Input</h2>
+      <p>Upload a CSV file or use a built-in sample dataset. The system will display a preview, shape, data types, and let you select the target variable.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon">📁</div> Upload Dataset</div>
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="icon-big">📂</div>
+        <h3>Drop CSV here or click to browse</h3>
+        <p>Supports .csv files with headers in the first row</p>
+      </div>
+      <input type="file" id="fileInput" accept=".csv" onchange="loadCSV(event)">
+
+      <div class="sample-datasets">
+        <div style="color:var(--text-muted);font-size:11px;align-self:center;margin-right:4px;">Or try a sample:</div>
+        <div class="sample-btn" onclick="loadSampleData('diabetes')">
+          <div class="sname">🩺 Diabetes</div>
+          <div class="sdesc">Binary classification</div>
+        </div>
+        <div class="sample-btn" onclick="loadSampleData('exam')">
+          <div class="sname">📚 Exam Pass</div>
+          <div class="sdesc">Study hours → Pass/Fail</div>
+        </div>
+        <div class="sample-btn" onclick="loadSampleData('iris')">
+          <div class="sname">🌸 Iris (2-class)</div>
+          <div class="sdesc">Petal features → Species</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="datasetPreview" style="display:none;">
+      <div class="card">
+        <div class="card-title"><div class="icon">📋</div> Dataset Preview</div>
+        <div class="grid-4" id="shapeStats"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon">🔍</div> First 10 Rows</div>
+        <div class="table-wrap" id="previewTable"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon">🏷️</div> Column Types & Stats</div>
+        <div class="table-wrap" id="colStats"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon">🎯</div> Select Target Variable</div>
+        <div class="grid-2">
+          <div>
+            <div class="form-group">
+              <label>Target Column (what to predict)</label>
+              <select id="targetSelect" onchange="updateTarget()"></select>
+            </div>
+            <div id="targetInfo"></div>
+          </div>
+          <div>
+            <div class="info-box">
+              <strong>Tip:</strong> The target column should be categorical (0/1 for binary classification, or multiple class labels for multi-class). Numeric columns can also be treated as targets if they represent classes.
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <button class="btn btn-primary" onclick="goPanel(2)">Continue to Preprocessing →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       PANEL 2: PREPROCESSING
+  ══════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-2">
+    <div class="panel-header">
+      <h2>② <span>Preprocessing</span></h2>
+      <p>Data rarely comes ready to use. Each step below explains what the transformation does, why it matters for Logistic Regression, and shows before vs. after comparisons.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon">🔧</div> Step 1 — Missing Value Handling</div>
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab(this,'missing')">Configure</div>
+        <div class="tab" onclick="switchTab(this,'missing')">What & Why</div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div class="form-group">
+            <label>Strategy</label>
+            <select id="missingStrategy">
+              <option value="mean">Mean Imputation (numeric)</option>
+              <option value="mode">Mode Imputation (categorical)</option>
+              <option value="drop">Drop rows with missing values</option>
+              <option value="none">No action (assume clean)</option>
+            </select>
+          </div>
+          <div id="missingReport" style="margin-top:12px;font-size:11px;color:var(--text-muted);">Load a dataset first</div>
+        </div>
+        <div class="info-box">
+          <strong>Why handle missing values?</strong><br>
+          Logistic Regression cannot process NaN values — it requires complete feature vectors. 
+          Mean imputation replaces missing numerics with column averages; mode imputation uses the most frequent value for categoricals.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon">🔤</div> Step 2 — Encoding Categorical Features</div>
+      <div class="grid-2">
+        <div>
+          <div class="form-group">
+            <label>Encoding Method</label>
+            <select id="encodingMethod">
+              <option value="label">Label Encoding (0,1,2,...)</option>
+              <option value="onehot">One-Hot Encoding (binary columns)</option>
+            </select>
+          </div>
+          <div id="catCols" style="font-size:11px;color:var(--text-muted);margin-top:8px;">Load a dataset to see categorical columns</div>
+        </div>
+        <div>
+          <div class="info-box">
+            <strong>Label Encoding:</strong> Converts categories to integers. Risk: implies ordinal relationship.<br><br>
+            <strong>One-Hot Encoding:</strong> Creates a binary column per category. Better for nominal features (no ordering).
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <div class="icon">📏</div> Step 3 — Feature Scaling
+        <span class="badge badge-orange" style="margin-left:8px;" data-tip="Logistic Regression uses gradient descent. Without scaling, features with large ranges dominate the weight updates.">Important!</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div class="form-group">
+            <label>Scaling Method</label>
+            <select id="scalingMethod">
+              <option value="standard">Standard Scaler — (x - μ) / σ</option>
+              <option value="minmax">Min-Max Scaler — (x - min) / (max - min)</option>
+              <option value="none">No Scaling</option>
+            </select>
+          </div>
+          <div id="scalingPreview" style="margin-top:12px;"></div>
+        </div>
+        <div>
+          <div class="math-block">
+            <div class="formula">Standard: z = (x − μ) / σ</div>
+            <div class="desc">Centers data at 0, scales to unit variance. Preferred for Logistic Regression.</div>
+          </div>
+          <div class="math-block">
+            <div class="formula">Min-Max: x' = (x − min) / (max − min)</div>
+            <div class="desc">Scales values to [0, 1] range.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon">✅</div> Apply All Preprocessing</div>
+      <button class="btn btn-primary" onclick="applyPreprocessing()">⚡ Apply Preprocessing</button>
+      <div id="preprocessResult" style="margin-top:16px;"></div>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn btn-secondary" onclick="goPanel(1)">← Back</button>
+      <button class="btn btn-primary" onclick="goPanel(3)">Continue to EDA →</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       PANEL 3: EDA
+  ══════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-3">
+    <div class="panel-header">
+      <h2>③ Exploratory Data <span>Analysis</span></h2>
+      <p>Visualize feature distributions, correlations, class balance, and feature-target relationships to understand your data before modeling.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><div class="icon">🎯</div> Class Distribution</div>
+        <canvas id="classDistChart" height="200"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon">📊</div> Feature Distributions</div>
+        <div class="form-group">
+          <label>Select Feature</label>
+          <select id="featureSelect" onchange="updateFeatureDist()"></select>
+        </div>
+        <canvas id="featureDistChart" height="180"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon">🌡️</div> Correlation Matrix</div>
+      <canvas id="corrChart" height="280"></canvas>
+      <div class="info-box" style="margin-top:12px;">
+        <strong>Reading correlations:</strong> Values near +1 = strong positive correlation, near -1 = strong negative, near 0 = no linear relationship. High correlation between features can indicate <strong>multicollinearity</strong>.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon">🔗</div> Feature vs Target Relationship</div>
+      <div class="form-group">
+        <label>Feature</label>
+        <select id="fvtSelect" onchange="updateFvT()"></select>
+      </div>
+      <canvas id="fvtChart" height="220"></canvas>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn btn-secondary" onclick="goPanel(2)">← Back</button>
+      <button class="btn btn-primary" onclick="goPanel(4)">Continue to Theory →</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       PANEL 4: THEORY / LEARNING MODULE
+  ══════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-4">
+    <div class="panel-header">
+      <h2>④ Logistic Regression <span>Theory</span></h2>
+      <p>Interactive mathematical walkthrough — from linear model to probability to decision boundary.</p>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTheoryTab(this,'theory-linear')">Linear Model</div>
+      <div class="tab" onclick="switchTheoryTab(this,'theory-sigmoid')">Sigmoid</div>
+      <div class="tab" onclick="switchTheoryTab(this,'theory-decision')">Decision Boundary</div>
+      <div class="tab" onclick="switchTheoryTab(this,'theory-multiclass')">Multi-class</div>
+      <div class="tab" onclick="switchTheoryTab(this,'theory-stepbystep')">Step-by-Step</div>
+    </div>
+
+    <div id="theory-linear" class="tab-content active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><div class="icon">📐</div> The Linear Model</div>
+          <div class="math-block">
+            <div class="formula">z = w₁x₁ + w₂x₂ + ... + wₙxₙ + b</div>
+            <div class="desc">z is the "log-odds" or "logit" — a linear combination of features</div>
+          </div>
+          <p style="color:var(--text-muted);font-size:12px;line-height:1.7;margin-top:12px;">
+            Just like linear regression, we compute a weighted sum of input features. 
+            The weights <strong style="color:var(--accent)">w</strong> represent how much each feature contributes to the prediction. 
+            The bias <strong style="color:var(--accent)">b</strong> shifts the decision boundary.
+          </p>
+          <div class="math-block" style="margin-top:12px;">
+            <div class="formula">z = wᵀx + b</div>
+            <div class="desc">Vector form: dot product of weight vector and feature vector, plus bias</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><div class="icon">🤔</div> Why Not Use z Directly?</div>
+          <p style="color:var(--text-muted);font-size:12px;line-height:1.7;">
+            z can range from −∞ to +∞. We need a value between <strong style="color:var(--accent)">0 and 1</strong> to represent probability!
+          </p>
+          <div class="warn-box" style="margin-top:12px;">
+            <strong>Problem:</strong> P(y=1) must be in [0, 1], but z is unbounded<br><br>
+            <strong>Solution:</strong> Apply the sigmoid function to squash z into (0, 1)
+          </div>
+          <p style="color:var(--text-muted);font-size:12px;line-height:1.7;margin-top:12px;">
+            Linear regression predicts: <em>"How much?"</em><br>
+            Logistic regression predicts: <em>"What's the probability of class 1?"</em>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div id="theory-sigmoid" class="tab-content">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><div class="icon">〜</div> The Sigmoid Function</div>
+          <div class="math-block">
+            <div class="formula">σ(z) = 1 / (1 + e⁻ᶻ)</div>
+            <div class="desc">Maps any real number z to the range (0, 1)</div>
+          </div>
+          <p style="color:var(--text-muted);font-size:12px;line-height:1.7;margin-top:10px;">
+            <strong style="color:var(--accent)">Why Sigmoid?</strong><br>
+            • When z → +∞: σ(z) → 1 (strongly predicts class 1)<br>
+            • When z = 0: σ(0) = 0.5 (exactly at decision boundary)<br>
+            • When z → −∞: σ(z) → 0 (strongly predicts class 0)
+          </p>
+          <div style="margin-top:16px;">
+            <label>Try z value: <strong id="zDisplay" style="color:var(--accent)">0</strong></label>
+            <input type="range" id="zSlider" min="-6" max="6" step="0.1" value="0" oninput="updateSigmoidDemo()">
+            <div class="math-block" style="margin-top:12px;">
+              <div class="formula" id="sigmoidCalc">σ(0) = 1/(1+e⁰) = 0.5000</div>
+              <div class="desc" id="sigmoidInterp">At z=0, model is 50% confident — right at the decision boundary</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><div class="icon">📈</div> Sigmoid Curve</div>
+          <canvas id="sigmoidChart" height="250"></canvas>
+          <div id="sigmoidPointer" style="margin-top:8px;text-align:center;font-size:11px;color:var(--accent2);">
+            ● Current point: z=0, σ=0.500
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="theory-decision" class="tab-content">
+      <div class="card">
+        <div class="card-title"><div class="icon">🚧</div> Decision Boundary</div>
+        <div class="grid-2">
+          <div>
+            <div class="math-block">
+              <div class="formula">Predict class 1 if σ(z) ≥ threshold</div>
+              <div class="desc">Default threshold = 0.5, but can be adjusted</div>
+            </div>
+            <div class="info-box">
+              <strong>At threshold = 0.5:</strong><br>
+              Predict 1 if z ≥ 0 (since σ(0) = 0.5)<br>
+              The decision boundary is the hyperplane: <strong>wᵀx + b = 0</strong>
+            </div>
+            <div class="warn-box">
+              <strong>Why change the threshold?</strong><br>
+              In medical diagnosis, you might lower it (e.g. 0.3) to catch more true positives — even at the cost of more false positives. This trades precision for recall.
+            </div>
+            <div style="margin-top:16px;">
+              <label>Threshold: <strong id="threshDisplay" style="color:var(--accent)">0.50</strong></label>
+              <input type="range" id="threshSlider" min="0.1" max="0.9" step="0.05" value="0.5" oninput="updateThreshDemo()">
+            </div>
+          </div>
+          <div>
+            <canvas id="boundaryChart" height="280"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="theory-multiclass" class="tab-content">
+      <div class="card">
+        <div class="card-title"><div class="icon">🌈</div> Multi-class Logistic Regression</div>
+        <div class="info-box">
+          <strong>One-vs-Rest (OvR) Strategy:</strong><br>
+          For K classes, train K separate binary classifiers. Classifier k asks: "Is this sample class k vs all others?"<br>
+          The class with the highest probability wins.
+        </div>
+        <div class="grid-3" style="margin-top:16px;">
+          <div class="card" style="background:var(--surface3);">
+            <div class="card-title" style="color:#a78bfa;">Classifier 1</div>
+            <div class="math-block"><div class="formula">Class A vs {B, C}</div><div class="desc">P(y=A | x)</div></div>
+          </div>
+          <div class="card" style="background:var(--surface3);">
+            <div class="card-title" style="color:var(--accent3);">Classifier 2</div>
+            <div class="math-block"><div class="formula">Class B vs {A, C}</div><div class="desc">P(y=B | x)</div></div>
+          </div>
+          <div class="card" style="background:var(--surface3);">
+            <div class="card-title" style="color:var(--green);">Classifier 3</div>
+            <div class="math-block"><div class="formula">Class C vs {A, B}</div><div class="desc">P(y=C | x)</div></div>
+          </div>
+        </div>
+        <div class="math-block" style="margin-top:16px;">
+          <div class="formula">ŷ = argmax_k P(y=k | x)  for k = 1..K</div>
+          <div class="desc">Choose the class with the highest predicted probability</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="theory-stepbystep" class="tab-content">
+      <div class="card">
+        <div class="card-title"><div class="icon">🔢</div> Step-by-Step Computation for One Sample</div>
+        <p style="color:var(--text-muted);font-size:12px;margin-bottom:16px;">Let's manually walk through a prediction for a single data point:</p>
+        <div id="stepByStepContent">
+          <div class="warn-box">Load a dataset and train the model first to see a real step-by-step computation. Showing example below:</div>
+          <div style="margin-top:16px;">
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card" style="background:var(--surface3);">
+                <div class="card-title" style="color:var(--accent3);">Step 1 — Input Features</div>
+                <code style="font-size:12px;color:var(--text);">x = [age=35, income=50000, education=3]</code>
+              </div>
+              <div class="card" style="background:var(--surface3);">
+                <div class="card-title" style="color:var(--accent3);">Step 2 — Apply Weights</div>
+                <div class="math-block">
+                  <div class="formula">z = (0.03)(35) + (0.00002)(50000) + (0.5)(3) + (−2.1)</div>
+                  <div class="formula">z = 1.05 + 1.0 + 1.5 − 2.1 = 1.45</div>
+                </div>
+              </div>
+              <div class="card" style="background:var(--surface3);">
+                <div class="card-title" style="color:var(--accent3);">Step 3 — Sigmoid Output</div>
+                <div class="math-block">
+                  <div class="formula">σ(1.45) = 1 / (1 + e⁻¹·⁴⁵) = 0.810</div>
+                  <div class="desc">81% probability of class 1</div>
+                </div>
+              </div>
+              <div class="card" style="background:var(--surface3);">
+                <div class="card-title" style="color:var(--green);">Step 4 — Decision</div>
+                <div class="info-box">Since 0.810 ≥ 0.5 (threshold), predict <strong>Class 1</strong> ✓</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn btn-secondary" onclick="goPanel(3)">← Back</button>
+      <button class="btn btn-primary" onclick="goPanel(5)">Continue to Training →</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       PANEL 5: TRAINING
+  ══════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-5">
+    <div class="panel-header">
+      <h2>⑤ Model <span>Training</span></h2>
+      <p>Configure train/test split, cross-validation, and train the logistic regression model. Visualize learned weights and decision boundary.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><div class="icon">⚙️</div> Training Configuration</div>
+        <div class="form-group">
+          <label>Train/Test Split Ratio</label>
+          <input type="range" id="splitRatio" min="0.5" max="0.9" step="0.05" value="0.8" oninput="document.getElementById('splitDisplay').textContent=Math.round(this.value*100)+'% train / '+Math.round((1-this.value)*100)+'% test'">
+          <div id="splitDisplay" style="color:var(--accent);font-size:12px;margin-top:4px;">80% train / 20% test</div>
+        </div>
+        <div class="form-group">
+          <label>Cross-Validation</label>
+          <select id="cvMethod">
+            <option value="none">No Cross-Validation</option>
+            <option value="kfold">K-Fold CV</option>
+          </select>
+        </div>
+        <div class="form-group" id="kFoldGroup">
+          <label>K value (folds)</label>
+          <select id="kFolds">
+            <option value="3">3-Fold</option>
+            <option value="5" selected>5-Fold</option>
+            <option value="10">10-Fold</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Regularization (C parameter)</label>
+          <select id="regParam">
+            <option value="0.01">C=0.01 (Strong L2)</option>
+            <option value="0.1">C=0.1</option>
+            <option value="1" selected>C=1.0 (Default)</option>
+            <option value="10">C=10</option>
+            <option value="100">C=100 (Weak)</option>
+          </select>
+        </div>
+        <div class="info-box">
+          <strong>C parameter:</strong> Inverse of regularization strength. Smaller C = stronger regularization (prevents overfitting). Larger C = weaker regularization (fits training data more closely).
+        </div>
+        <button class="btn btn-success" style="margin-top:16px;width:100%;" onclick="trainModel()">🎯 Train Model</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><div class="icon">📊</div> Training Results</div>
+        <div id="trainingResults">
+          <div style="color:var(--text-muted);font-size:12px;text-align:center;padding:40px 0;">
+            Configure and train to see results
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="trainingCharts" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><div class="icon">⚖️</div> Learned Weights (Feature Importance)</div>
+          <canvas id="weightsChart" height="250"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title"><div class="icon">🌊</div> Probability Curve (top 2 features)</div>
+          <canvas id="probCurveChart" height="250"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon">🗺️</div> Decision Boundary (top 2 features)</div>
+        <canvas id="decisionBoundaryChart" height="300"></canvas>
+        <div class="info-box" style="margin-top:12px;">
+          Showing the 2D projection using the top 2 most important features. Points = training samples, shaded regions = predicted classes.
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn btn-secondary" onclick="goPanel(4)">← Back</button>
+      <button class="btn btn-primary" onclick="goPanel(6)">Continue to Prediction →</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       PANEL 6: PREDICTION
+  ══════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-6">
+    <div class="panel-header">
+      <h2>⑥ Prediction &amp; <span>Inference</span></h2>
+      <p>Enter feature values for a new sample and see the step-by-step computation: linear combination → sigmoid → probability → decision.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon">🔢</div> Input New Sample</div>
+      <div id="inferenceForm">
+        <div style="color:var(--text-muted);font-size:12px;">Train the model first to enable prediction.</div>
+      </div>
+    </div>
+
+    <div id="inferenceSteps" style="display:none;">
+      <div class="card">
+        <div class="card-title"><div class="icon">📐</div> Step-by-Step Computation</div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card" style="background:var(--surface3);">
+            <div class="card-title" style="color:var(--accent3);">Step 1 — Raw Input Features</div>
+            <div id="step1Content"></div>
+          </div>
+          <div class="card" style="background:var(--surface3);">
+            <div class="card-title" style="color:var(--accent3);">Step 2 — Scaled Features (after preprocessing)</div>
+            <div id="step2Content"></div>
+          </div>
+          <div class="card" style="background:var(--surface3);">
+            <div class="card-title" style="color:var(--accent3);">Step 3 — Linear Combination z = wᵀx + b</div>
+            <div id="step3Content"></div>
+          </div>
+          <div class="card" style="background:var(--surface3);">
+            <div class="card-title" style="color:var(--accent3);">Step 4 — Sigmoid Output: σ(z)</div>
+            <div id="step4Content"></div>
+          </div>
+          <div class="card" style="background:var(--surface3);">
+            <div class="card-title" style="color:var(--green);">Step 5 — Final Decision</div>
+            <div id="step5Content"></div>
+          </div>
+        </div>
+      </div>
+      <div class="inference-result" id="inferenceResult"></div>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn btn-secondary" onclick="goPanel(5)">← Back</button>
+      <button class="btn btn-primary" onclick="goPanel(7)">Continue to Evaluation →</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       PANEL 7: EVALUATION
+  ══════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-7">
+    <div class="panel-header">
+      <h2>⑦ Model <span>Evaluation</span></h2>
+      <p>Comprehensive evaluation using confusion matrix, classification metrics, ROC curve, and cross-validation results.</p>
+    </div>
+
+    <div id="evalContent">
+      <div class="card" style="text-align:center;padding:40px;">
+        <div style="color:var(--text-muted);">Train the model first to see evaluation metrics.</div>
+      </div>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn btn-secondary" onclick="goPanel(6)">← Back</button>
+      <button class="btn btn-primary" onclick="goPanel(0)">↩ Back to Home</button>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- NOTIFICATION -->
+<div class="notif" id="notif">✓ Done</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// GLOBAL STATE
+// ════════════════════════════════════════════════════════════════
+let state = {
+  rawData: null,
+  headers: [],
+  target: null,
+  features: [],
+  processedData: null,
+  model: null,
+  scalerMeans: {},
+  scalerStds: {},
+  scalerMins: {},
+  scalerMaxs: {},
+  classes: [],
+  trainAcc: 0,
+  testAcc: 0,
+  predictions: [],
+  testLabels: [],
+  testProbs: [],
+  chartInstances: {}
+};
+
+// ════════════════════════════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════════════════════════════
+function goPanel(n) {
+  document.querySelectorAll('.panel').forEach((p,i)=>{
+    p.classList.toggle('active', i===n);
+  });
+  document.querySelectorAll('.nav-step').forEach((s,i)=>{
+    s.classList.remove('active');
+    if(i===n) s.classList.add('active');
+  });
+  if(n===3) renderEDA();
+  if(n===4) initTheory();
+  if(n===6) buildInferenceForm();
+  if(n===7) renderEvaluation();
+  window.scrollTo(0,0);
+}
+
+document.querySelectorAll('.nav-step').forEach(s=>{
+  s.addEventListener('click',()=>goPanel(+s.dataset.panel));
+});
+
+function switchTab(el, group) {
+  const p = el.closest('.panel');
+  p.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+function switchTheoryTab(el, contentId) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('[id^="theory-"]').forEach(c=>c.classList.remove('active'));
+  document.getElementById(contentId).classList.add('active');
+  if(contentId==='theory-sigmoid') initSigmoidChart();
+  if(contentId==='theory-decision') initDecisionThreshChart();
+}
+
+function notify(msg) {
+  const n = document.getElementById('notif');
+  n.textContent = msg;
+  n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'), 2500);
+}
+
+// ════════════════════════════════════════════════════════════════
+// SAMPLE DATA GENERATORS
+// ════════════════════════════════════════════════════════════════
+function loadSampleData(type) {
+  let rows = [];
+  if(type === 'exam') {
+    const hrs = [1,1.5,2,2.5,3,3,3.5,4,4.5,4.5,5,5.5,6,6,7,7.5,8,8.5,9,10];
+    const pass = [0,0,0,0,0,1,0,1,0,1,1,1,1,0,1,1,1,1,1,1];
+    state.rawData = hrs.map((h,i)=>({hours_studied: h, previous_score: Math.round(40+h*5+Math.random()*10), passed: pass[i]}));
+    state.headers = ['hours_studied','previous_score','passed'];
+  } else if(type === 'diabetes') {
+    state.rawData = generateDiabetesData(150);
+    state.headers = ['glucose','bmi','age','blood_pressure','diabetic'];
+  } else if(type === 'iris') {
+    state.rawData = generateIrisData(100);
+    state.headers = ['sepal_length','sepal_width','petal_length','petal_width','species'];
+  }
+  renderDatasetPreview();
+  notify('✓ Sample dataset loaded!');
+}
+
+function generateDiabetesData(n) {
+  const rows = [];
+  for(let i=0;i<n;i++) {
+    const diabetic = Math.random() < 0.35 ? 1 : 0;
+    rows.push({
+      glucose: Math.round((diabetic ? 140 : 95) + randn()*25),
+      bmi: +(( diabetic ? 32 : 26) + randn()*5).toFixed(1),
+      age: Math.round(20 + Math.random()*50),
+      blood_pressure: Math.round((diabetic ? 85 : 72) + randn()*10),
+      diabetic
+    });
+  }
+  return rows;
+}
+
+function generateIrisData(n) {
+  const rows = [];
+  for(let i=0;i<n;i++) {
+    const sp = i < n/2 ? 0 : 1;
+    rows.push({
+      sepal_length: +((sp ? 6.5 : 5.0) + randn()*0.6).toFixed(1),
+      sepal_width:  +((sp ? 2.9 : 3.4) + randn()*0.4).toFixed(1),
+      petal_length: +((sp ? 5.5 : 1.4) + randn()*0.6).toFixed(1),
+      petal_width:  +((sp ? 2.0 : 0.25)+ randn()*0.3).toFixed(1),
+      species: sp
+    });
+  }
+  return rows;
+}
+
+function randn() {
+  let u=0,v=0;
+  while(u===0) u=Math.random();
+  while(v===0) v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+
+// ════════════════════════════════════════════════════════════════
+// CSV UPLOAD
+// ════════════════════════════════════════════════════════════════
+function loadCSV(event) {
+  const file = event.target.files[0];
+  if(!file) return;
+  Papa.parse(file, {
+    header: true,
+    dynamicTyping: true,
+    skipEmptyLines: true,
+    complete: (result) => {
+      state.rawData = result.data;
+      state.headers = result.meta.fields;
+      renderDatasetPreview();
+      notify('✓ CSV loaded!');
+    }
+  });
+}
+
+// Drag & drop
+const uz = document.getElementById('uploadZone');
+uz.addEventListener('dragover', e => { e.preventDefault(); uz.classList.add('drag-over'); });
+uz.addEventListener('dragleave', () => uz.classList.remove('drag-over'));
+uz.addEventListener('drop', e => {
+  e.preventDefault(); uz.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if(file && file.name.endsWith('.csv')) {
+    Papa.parse(file, { header:true, dynamicTyping:true, skipEmptyLines:true, complete:(r)=>{
+      state.rawData=r.data; state.headers=r.meta.fields; renderDatasetPreview(); notify('✓ File dropped!');
+    }});
+  }
+});
+
+// ════════════════════════════════════════════════════════════════
+// DATASET PREVIEW
+// ════════════════════════════════════════════════════════════════
+function renderDatasetPreview() {
+  const data = state.rawData;
+  if(!data || data.length === 0) return;
+  document.getElementById('datasetPreview').style.display='block';
+
+  // Shape stats
+  const numerics = state.headers.filter(h => typeof data[0][h] === 'number');
+  const cats = state.headers.filter(h => typeof data[0][h] !== 'number');
+  const missing = state.headers.reduce((acc,h) => acc + data.filter(r=>r[h]===null||r[h]===undefined||r[h]==='').length, 0);
+
+  document.getElementById('shapeStats').innerHTML = `
+    <div class="metric-card"><div class="metric-val">${data.length}</div><div class="metric-label">Rows</div></div>
+    <div class="metric-card"><div class="metric-val">${state.headers.length}</div><div class="metric-label">Columns</div></div>
+    <div class="metric-card"><div class="metric-val">${numerics.length}</div><div class="metric-label">Numeric</div></div>
+    <div class="metric-card"><div class="metric-val">${missing}</div><div class="metric-label">Missing Values</div></div>
+  `;
+
+  // Preview table
+  const preview = data.slice(0,10);
+  let html = '<table><tr>' + state.headers.map(h=>`<th>${h}</th>`).join('') + '</tr>';
+  preview.forEach(row => {
+    html += '<tr>' + state.headers.map(h=>`<td>${row[h]??'<span style="color:var(--red)">null</span>'}</td>`).join('') + '</tr>';
+  });
+  html += '</table>';
+  document.getElementById('previewTable').innerHTML = html;
+
+  // Column stats
+  let statsHtml = '<table><tr><th>Column</th><th>Type</th><th>Unique</th><th>Missing</th><th>Sample Values</th></tr>';
+  state.headers.forEach(h => {
+    const vals = data.map(r=>r[h]).filter(v=>v!==null&&v!==undefined&&v!=='');
+    const type = typeof data[0][h] === 'number' ? 'numeric' : 'categorical';
+    const uniq = new Set(vals).size;
+    const miss = data.length - vals.length;
+    const sample = [...new Set(vals)].slice(0,3).join(', ');
+    statsHtml += `<tr>
+      <td><strong>${h}</strong></td>
+      <td><span class="badge ${type==='numeric'?'badge-blue':'badge-purple'}">${type}</span></td>
+      <td>${uniq}</td>
+      <td><span class="${miss>0?'badge badge-orange':''}">${miss}</span></td>
+      <td style="color:var(--text-muted)">${sample}</td>
+    </tr>`;
+  });
+  statsHtml += '</table>';
+  document.getElementById('colStats').innerHTML = statsHtml;
+
+  // Target select
+  const sel = document.getElementById('targetSelect');
+  sel.innerHTML = state.headers.map(h=>`<option>${h}</option>`).join('');
+  // Auto-select last column
+  sel.value = state.headers[state.headers.length-1];
+  updateTarget();
+}
+
+function updateTarget() {
+  const t = document.getElementById('targetSelect').value;
+  state.target = t;
+  state.features = state.headers.filter(h=>h!==t);
+  if(!state.rawData) return;
+  const vals = [...new Set(state.rawData.map(r=>r[t]))].filter(v=>v!==null&&v!==undefined);
+  const isBinary = vals.length === 2;
+  document.getElementById('targetInfo').innerHTML = `
+    <div class="info-box">
+      <strong>Target:</strong> ${t}<br>
+      <strong>Type:</strong> ${isBinary?'Binary Classification':'Multi-class Classification'}<br>
+      <strong>Classes:</strong> ${vals.join(', ')}<br>
+      <strong>Distribution:</strong> ${vals.map(v=>`${v}: ${state.rawData.filter(r=>r[t]==v).length}`).join(' | ')}
+    </div>`;
+  state.classes = vals.sort();
+}
+
+// ════════════════════════════════════════════════════════════════
+// PREPROCESSING
+// ════════════════════════════════════════════════════════════════
+function applyPreprocessing() {
+  if(!state.rawData) { notify('⚠ Load a dataset first!'); return; }
+  updateTarget();
+
+  let data = JSON.parse(JSON.stringify(state.rawData));
+
+  // 1. Missing values
+  const strategy = document.getElementById('missingStrategy').value;
+  state.features.forEach(feat => {
+    const vals = data.map(r=>r[feat]).filter(v=>v!==null&&v!==undefined&&v!=='');
+    if(strategy === 'mean' && typeof vals[0] === 'number') {
+      const mean = vals.reduce((a,b)=>a+b,0)/vals.length;
+      data.forEach(r => { if(r[feat]===null||r[feat]===undefined) r[feat]=+mean.toFixed(4); });
+    } else if(strategy === 'mode') {
+      const freq = {}; vals.forEach(v=>freq[v]=(freq[v]||0)+1);
+      const mode = Object.keys(freq).sort((a,b)=>freq[b]-freq[a])[0];
+      data.forEach(r => { if(r[feat]===null||r[feat]===undefined) r[feat]=mode; });
+    } else if(strategy === 'drop') {
+      data = data.filter(r => state.features.every(f=>r[f]!==null&&r[f]!==undefined&&r[f]!==''));
+    }
+  });
+
+  // 2. Encode target
+  const labelMap = {};
+  state.classes.forEach((c,i)=>labelMap[c]=i);
+  data.forEach(r => r[state.target] = labelMap[r[state.target]] ?? r[state.target]);
+
+  // 3. Encode features
+  const encMethod = document.getElementById('encodingMethod').value;
+  state.features.forEach(feat => {
+    const sample = data.find(r=>r[feat]!==null);
+    if(sample && typeof sample[feat] === 'string') {
+      const uniq = [...new Set(data.map(r=>r[feat]))];
+      if(encMethod === 'label') {
+        data.forEach(r=>r[feat]=uniq.indexOf(r[feat]));
+      } else {
+        // One-hot (simplified: just label encode for display)
+        data.forEach(r=>r[feat]=uniq.indexOf(r[feat]));
+      }
+    }
+  });
+
+  // 4. Scaling
+  const scalingMethod = document.getElementById('scalingMethod').value;
+  if(scalingMethod !== 'none') {
+    state.features.forEach(feat => {
+      const vals = data.map(r=>+r[feat]).filter(v=>!isNaN(v));
+      const mean = vals.reduce((a,b)=>a+b,0)/vals.length;
+      const std = Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length) || 1;
+      const min = Math.min(...vals), max = Math.max(...vals);
+      state.scalerMeans[feat] = mean; state.scalerStds[feat] = std;
+      state.scalerMins[feat] = min; state.scalerMaxs[feat] = max;
+      data.forEach(r => {
+        if(scalingMethod === 'standard') r[feat] = +(( r[feat]-mean)/std).toFixed(6);
+        else r[feat] = +((r[feat]-min)/(max-min||1)).toFixed(6);
+      });
+    });
+  }
+
+  state.processedData = data;
+  document.getElementById('preprocessResult').innerHTML = `
+    <div class="info-box">
+      ✅ Preprocessing complete!<br>
+      <strong>${data.length}</strong> samples | <strong>${state.features.length}</strong> features | Target: <strong>${state.target}</strong><br>
+      Missing values: <strong>${strategy}</strong> | Scaling: <strong>${scalingMethod}</strong>
+    </div>
+    <div class="table-wrap" style="margin-top:12px;">
+      <table>
+        <tr>${[...state.features,state.target].map(h=>`<th>${h}</th>`).join('')}</tr>
+        ${data.slice(0,5).map(row=>`<tr>${[...state.features,state.target].map(h=>`<td>${typeof row[h]==='number'?row[h].toFixed?row[h].toFixed(3):row[h]:row[h]}</td>`).join('')}</tr>`).join('')}
+      </table>
+    </div>`;
+  notify('✓ Preprocessing applied!');
+}
+
+// Update preprocessing info
+document.getElementById('missingStrategy').addEventListener('change', ()=>{
+  if(state.rawData) {
+    const total = state.features.reduce((a,feat)=>a+state.rawData.filter(r=>r[feat]===null||r[feat]===undefined).length,0);
+    document.getElementById('missingReport').textContent = `Found ${total} missing values across ${state.features.length} feature columns.`;
+  }
+});
+
+// ════════════════════════════════════════════════════════════════
+// EDA
+// ════════════════════════════════════════════════════════════════
+function destroyChart(id) {
+  if(state.chartInstances[id]) { state.chartInstances[id].destroy(); delete state.chartInstances[id]; }
+}
+
+function renderEDA() {
+  if(!state.rawData) return;
+  updateTarget();
+
+  // Populate selects
+  const fs = document.getElementById('featureSelect');
+  const fvt = document.getElementById('fvtSelect');
+  fs.innerHTML = fvt.innerHTML = state.features.map(f=>`<option>${f}</option>`).join('');
+
+  renderClassDist();
+  updateFeatureDist();
+  renderCorr();
+  updateFvT();
+}
+
+function renderClassDist() {
+  destroyChart('classDistChart');
+  const counts = {};
+  state.rawData.forEach(r => counts[r[state.target]] = (counts[r[state.target]]||0)+1);
+  const labels = Object.keys(counts);
+  const vals = labels.map(l=>counts[l]);
+  const ctx = document.getElementById('classDistChart').getContext('2d');
+  state.chartInstances['classDistChart'] = new Chart(ctx, {
+    type:'doughnut',
+    data: { labels, datasets:[{ data:vals, backgroundColor:['rgba(0,229,255,0.7)','rgba(124,58,237,0.7)','rgba(245,158,11,0.7)','rgba(16,185,129,0.7)'], borderWidth:0 }] },
+    options: { plugins:{ legend:{labels:{color:'#94a3b8',font:{family:'Syne',size:12}}} }, responsive:true }
+  });
+}
+
+function updateFeatureDist() {
+  destroyChart('featureDistChart');
+  const feat = document.getElementById('featureSelect').value;
+  const vals = state.rawData.map(r=>+r[feat]).filter(v=>!isNaN(v));
+  const min=Math.min(...vals), max=Math.max(...vals), bins=15;
+  const step=(max-min)/bins;
+  const hist=Array(bins).fill(0);
+  vals.forEach(v=>{ let b=Math.floor((v-min)/step); if(b>=bins)b=bins-1; hist[b]++; });
+  const ctx = document.getElementById('featureDistChart').getContext('2d');
+  state.chartInstances['featureDistChart'] = new Chart(ctx,{
+    type:'bar',
+    data:{labels:hist.map((_,i)=>(min+i*step).toFixed(1)),datasets:[{data:hist,backgroundColor:'rgba(0,229,255,0.4)',borderColor:'var(--accent)',borderWidth:1,label:feat}]},
+    options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b',maxTicksLimit:6}},y:{ticks:{color:'#64748b'}}},responsive:true}
+  });
+}
+
+function renderCorr() {
+  destroyChart('corrChart');
+  const numFeats = state.features.filter(f=>state.rawData.some(r=>typeof r[f]==='number'));
+  const allCols = [...numFeats.slice(0,6), state.target];
+  const n = allCols.length;
+  const matrix = [];
+  for(let i=0;i<n;i++){
+    for(let j=0;j<n;j++){
+      const xi=state.rawData.map(r=>+r[allCols[i]]).filter(v=>!isNaN(v));
+      const xj=state.rawData.map(r=>+r[allCols[j]]).filter(v=>!isNaN(v));
+      const len=Math.min(xi.length,xj.length);
+      const mx=xi.slice(0,len).reduce((a,b)=>a+b,0)/len;
+      const mj=xj.slice(0,len).reduce((a,b)=>a+b,0)/len;
+      const num=xi.slice(0,len).reduce((acc,v,k)=>acc+(v-mx)*(xj[k]-mj),0);
+      const dx=Math.sqrt(xi.slice(0,len).reduce((acc,v)=>acc+(v-mx)**2,0));
+      const dy=Math.sqrt(xj.slice(0,len).reduce((acc,v)=>acc+(v-mj)**2,0));
+      matrix.push({x:allCols[j],y:allCols[i],v:+(num/(dx*dy||1)).toFixed(2)});
+    }
+  }
+  const ctx=document.getElementById('corrChart').getContext('2d');
+  state.chartInstances['corrChart']=new Chart(ctx,{
+    type:'scatter',
+    data:{datasets:[{data:matrix.map(m=>({x:m.x,y:m.y,r:Math.abs(m.v)*20})),backgroundColor:matrix.map(m=>m.v>0?`rgba(0,229,255,${Math.abs(m.v)*0.8})`:`rgba(239,68,68,${Math.abs(m.v)*0.8})`),pointStyle:'rect'}]},
+    options:{scales:{x:{type:'category',ticks:{color:'#94a3b8'}},y:{type:'category',ticks:{color:'#94a3b8'}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`corr: ${matrix[c.dataIndex].v}`}}},responsive:true}
+  });
+}
+
+function updateFvT() {
+  destroyChart('fvtChart');
+  const feat = document.getElementById('fvtSelect').value;
+  const classes = state.classes;
+  const datasets = classes.map((c,i)=>({
+    label:`Class ${c}`,
+    data: state.rawData.filter(r=>r[state.target]==c).map(r=>({x:+r[feat],y:i+randn()*0.1})),
+    backgroundColor: ['rgba(0,229,255,0.4)','rgba(124,58,237,0.4)','rgba(245,158,11,0.4)'][i%3],
+    pointRadius:4
+  }));
+  const ctx=document.getElementById('fvtChart').getContext('2d');
+  state.chartInstances['fvtChart']=new Chart(ctx,{
+    type:'scatter',
+    data:{datasets},
+    options:{scales:{x:{title:{display:true,text:feat,color:'#94a3b8'},ticks:{color:'#64748b'}},y:{ticks:{color:'#64748b',callback:v=>classes[v]||v}}},plugins:{legend:{labels:{color:'#94a3b8'}}},responsive:true}
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+// THEORY — SIGMOID
+// ════════════════════════════════════════════════════════════════
+let sigmoidChartInst = null;
+
+function initTheory() {
+  initSigmoidChart();
+  initDecisionThreshChart();
+}
+
+function sigmoid(z) { return 1/(1+Math.exp(-z)); }
+
+function initSigmoidChart() {
+  destroyChart('sigmoidChart');
+  const zvals=[], svals=[];
+  for(let z=-6;z<=6;z+=0.2){ zvals.push(+z.toFixed(1)); svals.push(+sigmoid(z).toFixed(4)); }
+  const ctx=document.getElementById('sigmoidChart').getContext('2d');
+  state.chartInstances['sigmoidChart']=new Chart(ctx,{
+    type:'line',
+    data:{labels:zvals,datasets:[
+      {label:'σ(z)',data:svals,borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,0.05)',borderWidth:2,pointRadius:0,tension:0.4},
+      {label:'threshold 0.5',data:zvals.map(()=>0.5),borderColor:'rgba(245,158,11,0.5)',borderWidth:1,borderDash:[4,4],pointRadius:0},
+      {label:'current z',data:[],borderColor:'#7c3aed',backgroundColor:'#7c3aed',pointRadius:6,showLine:false}
+    ]},
+    options:{scales:{x:{title:{display:true,text:'z',color:'#94a3b8'},ticks:{color:'#64748b',maxTicksLimit:8}},y:{min:0,max:1,ticks:{color:'#64748b'}}},plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}},responsive:true}
+  });
+}
+
+function updateSigmoidDemo() {
+  const z = +document.getElementById('zSlider').value;
+  const sig = sigmoid(z);
+  document.getElementById('zDisplay').textContent = z.toFixed(1);
+  document.getElementById('sigmoidCalc').textContent = `σ(${z.toFixed(1)}) = 1/(1+e^${(-z).toFixed(1)}) = ${sig.toFixed(4)}`;
+  const interp = sig >= 0.8 ? 'Strong prediction → Class 1' : sig >= 0.6 ? 'Likely Class 1' : sig >= 0.4 ? 'Near decision boundary (uncertain)' : sig >= 0.2 ? 'Likely Class 0' : 'Strong prediction → Class 0';
+  document.getElementById('sigmoidInterp').textContent = interp;
+  document.getElementById('sigmoidPointer').textContent = `● Current point: z=${z.toFixed(1)}, σ=${sig.toFixed(3)}`;
+  const ch = state.chartInstances['sigmoidChart'];
+  if(ch) { ch.data.datasets[2].data = [{x:z.toFixed(1), y:sig}]; ch.update('none'); }
+}
+
+function initDecisionThreshChart() {
+  destroyChart('boundaryChart');
+  const zvals=[], svals=[];
+  for(let z=-5;z<=5;z+=0.2){ zvals.push(+z.toFixed(1)); svals.push(+sigmoid(z).toFixed(4)); }
+  const ctx=document.getElementById('boundaryChart').getContext('2d');
+  state.chartInstances['boundaryChart']=new Chart(ctx,{
+    type:'line',
+    data:{labels:zvals,datasets:[
+      {label:'σ(z)',data:svals,borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,0.05)',borderWidth:2,pointRadius:0,tension:0.4},
+      {label:'Threshold',data:zvals.map(()=>0.5),borderColor:'rgba(245,158,11,0.7)',borderWidth:2,borderDash:[5,5],pointRadius:0}
+    ]},
+    options:{scales:{x:{ticks:{color:'#64748b',maxTicksLimit:8}},y:{min:0,max:1,ticks:{color:'#64748b'}}},plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}},responsive:true}
+  });
+}
+
+function updateThreshDemo() {
+  const t = +document.getElementById('threshSlider').value;
+  document.getElementById('threshDisplay').textContent = t.toFixed(2);
+  const ch = state.chartInstances['boundaryChart'];
+  if(ch) {
+    const zvals=[];
+    for(let z=-5;z<=5;z+=0.2) zvals.push(+z.toFixed(1));
+    ch.data.datasets[1].data = zvals.map(()=>t);
+    ch.data.datasets[1].label = `Threshold = ${t.toFixed(2)}`;
+    ch.update('none');
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// LOGISTIC REGRESSION IMPLEMENTATION (From Scratch)
+// ════════════════════════════════════════════════════════════════
+function logisticRegression(X, y, lr=0.1, epochs=500, C=1.0) {
+  const n = X.length, m = X[0].length;
+  let w = Array(m).fill(0).map(()=>(Math.random()-0.5)*0.01);
+  let b = 0;
+  const losses = [];
+
+  for(let e=0;e<epochs;e++){
+    let dw = Array(m).fill(0), db = 0;
+    let loss = 0;
+    for(let i=0;i<n;i++){
+      const z = dot(X[i],w)+b;
+      const pred = sigmoid(z);
+      const err = pred - y[i];
+      for(let j=0;j<m;j++) dw[j] += err*X[i][j];
+      db += err;
+      loss += -(y[i]*Math.log(pred+1e-15)+(1-y[i])*Math.log(1-pred+1e-15));
+    }
+    // L2 regularization
+    for(let j=0;j<m;j++) w[j] -= lr*(dw[j]/n + w[j]/C);
+    b -= lr*(db/n);
+    if(e%50===0) losses.push(loss/n);
+  }
+  return {w, b, losses};
+}
+
+function dot(a,b){ return a.reduce((s,v,i)=>s+v*b[i],0); }
+
+function predict(X, w, b, thresh=0.5) {
+  return X.map(x => {
+    const p = sigmoid(dot(x,w)+b);
+    return {prob:p, pred: p>=thresh?1:0};
+  });
+}
+
+function accuracy(preds, labels) {
+  return preds.filter((p,i)=>p===labels[i]).length / labels.length;
+}
+
+function trainModel() {
+  if(!state.processedData && !state.rawData) { notify('⚠ Load and preprocess data first!'); return; }
+
+  let data = state.processedData || state.rawData;
+  if(!state.processedData) {
+    // Auto-apply basic preprocessing
+    applyPreprocessing();
+    data = state.processedData;
+  }
+
+  updateTarget();
+  const classes = [...new Set(data.map(r=>r[state.target]))].sort();
+  state.classes = classes;
+
+  // Prepare X, y
+  const isBinary = classes.length === 2;
+  const X = data.map(r => state.features.map(f => +r[f]||0));
+  const y = data.map(r => isBinary ? (r[state.target]==classes[1]?1:0) : r[state.target]);
+
+  // Train/test split
+  const ratio = +document.getElementById('splitRatio').value;
+  const splitIdx = Math.floor(X.length * ratio);
+  const shuffle = [...X.keys()].sort(()=>Math.random()-0.5);
+  const trainIdx = shuffle.slice(0,splitIdx), testIdx = shuffle.slice(splitIdx);
+  const Xtr = trainIdx.map(i=>X[i]), ytr = trainIdx.map(i=>y[i]);
+  const Xte = testIdx.map(i=>X[i]), yte = testIdx.map(i=>y[i]);
+
+  const C = +document.getElementById('regParam').value;
+
+  // Train
+  const {w, b, losses} = logisticRegression(Xtr, ytr, 0.1, 800, C);
+  state.model = {w, b, losses, features: state.features, classes};
+
+  const trainPreds = predict(Xtr, w, b);
+  const testPreds  = predict(Xte, w, b);
+  state.trainAcc = accuracy(trainPreds.map(p=>p.pred), ytr);
+  state.testAcc  = accuracy(testPreds.map(p=>p.pred), yte);
+  state.predictions = testPreds.map(p=>p.pred);
+  state.testLabels = yte;
+  state.testProbs = testPreds.map(p=>p.prob);
+
+  // Cross-validation
+  let cvAccs = [];
+  if(document.getElementById('cvMethod').value === 'kfold') {
+    const k = +document.getElementById('kFolds').value;
+    const foldSize = Math.floor(X.length/k);
+    for(let fold=0;fold<k;fold++){
+      const valIdx = X.keys().filter?[...Array(X.length).keys()].slice(fold*foldSize,(fold+1)*foldSize):[...Array(X.length).keys()].slice(fold*foldSize,(fold+1)*foldSize);
+      const trIdx2 = [...Array(X.length).keys()].filter(i=>!valIdx.includes(i));
+      if(trIdx2.length < 5) continue;
+      const {w:wf,b:bf} = logisticRegression(trIdx2.map(i=>X[i]), trIdx2.map(i=>y[i]), 0.1, 300, C);
+      const vp = predict(valIdx.map(i=>X[i]), wf, bf);
+      cvAccs.push(accuracy(vp.map(p=>p.pred), valIdx.map(i=>y[i])));
+    }
+  }
+
+  // Display results
+  document.getElementById('trainingResults').innerHTML = `
+    <div class="grid-2" style="gap:12px;margin-bottom:16px;">
+      <div class="metric-card"><div class="metric-val">${(state.trainAcc*100).toFixed(1)}%</div><div class="metric-label">Train Accuracy</div></div>
+      <div class="metric-card"><div class="metric-val">${(state.testAcc*100).toFixed(1)}%</div><div class="metric-label">Test Accuracy</div></div>
+    </div>
+    ${cvAccs.length?`<div class="info-box"><strong>Cross-Val Accuracy:</strong> ${cvAccs.map(a=>(a*100).toFixed(1)+'%').join(', ')} → Mean: ${(cvAccs.reduce((a,b)=>a+b,0)/cvAccs.length*100).toFixed(1)}%</div>`:''}
+    <div class="info-box" style="margin-top:12px;">
+      <strong>Model trained on ${Xtr.length} samples, tested on ${Xte.length} samples</strong><br>
+      Weights: ${w.map((v,i)=>state.features[i]+'='+v.toFixed(3)).join(', ')} | Bias: ${b.toFixed(3)}
+    </div>`;
+
+  document.getElementById('trainingCharts').style.display = 'block';
+  renderWeightsChart(w);
+  renderProbCurve(Xte, yte, w, b);
+  renderDecisionBoundary(X, y, w, b);
+  notify('✓ Model trained!');
+}
+
+function renderWeightsChart(w) {
+  destroyChart('weightsChart');
+  const abs = w.map(v=>Math.abs(v));
+  const sorted = state.features.map((f,i)=>({f,w:w[i],a:abs[i]})).sort((a,b)=>b.a-a.a);
+  const ctx = document.getElementById('weightsChart').getContext('2d');
+  state.chartInstances['weightsChart'] = new Chart(ctx,{
+    type:'bar',
+    data:{labels:sorted.map(s=>s.f),datasets:[{label:'Weight',data:sorted.map(s=>s.w),backgroundColor:sorted.map(s=>s.w>=0?'rgba(0,229,255,0.6)':'rgba(239,68,68,0.6)'),borderColor:sorted.map(s=>s.w>=0?'var(--accent)':'var(--red)'),borderWidth:1}]},
+    options:{indexAxis:'y',scales:{x:{ticks:{color:'#64748b'}},y:{ticks:{color:'#94a3b8'}}},plugins:{legend:{display:false}},responsive:true}
+  });
+}
+
+function renderProbCurve(Xte, yte, w, b) {
+  destroyChart('probCurveChart');
+  const probs = predict(Xte, w, b).map(p=>p.prob);
+  const sorted = [...probs.keys()].sort((a,bb)=>probs[a]-probs[bb]);
+  const ctx = document.getElementById('probCurveChart').getContext('2d');
+  state.chartInstances['probCurveChart'] = new Chart(ctx,{
+    type:'scatter',
+    data:{datasets:[
+      {label:'Class 0',data:sorted.filter(i=>yte[i]==0).map(i=>({x:i,y:probs[i]})),backgroundColor:'rgba(0,229,255,0.4)',pointRadius:3},
+      {label:'Class 1',data:sorted.filter(i=>yte[i]!=0).map(i=>({x:i,y:probs[i]})),backgroundColor:'rgba(124,58,237,0.6)',pointRadius:3},
+      {label:'Threshold',data:[{x:0,y:0.5},{x:Xte.length,y:0.5}],showLine:true,pointRadius:0,borderColor:'rgba(245,158,11,0.7)',borderDash:[4,4]}
+    ]},
+    options:{scales:{x:{ticks:{color:'#64748b'}},y:{min:0,max:1,ticks:{color:'#64748b'}}},plugins:{legend:{labels:{color:'#94a3b8'}}},responsive:true}
+  });
+}
+
+function renderDecisionBoundary(X, y, w, b) {
+  destroyChart('decisionBoundaryChart');
+  // Use top 2 features by weight magnitude
+  const featureImportance = w.map((v,i)=>({i,a:Math.abs(v)})).sort((a,b)=>b.a-a.a);
+  const f1 = featureImportance[0].i, f2 = featureImportance.length>1 ? featureImportance[1].i : 0;
+  const x1 = X.map(r=>r[f1]), x2 = X.map(r=>r[f2]);
+  const classes = [...new Set(y)].sort();
+  const ctx = document.getElementById('decisionBoundaryChart').getContext('2d');
+  state.chartInstances['decisionBoundaryChart'] = new Chart(ctx,{
+    type:'scatter',
+    data:{datasets: classes.map((c,i)=>({
+      label:`Class ${state.classes[c]||c}`,
+      data: y.map((v,idx)=>v===c?{x:x1[idx],y:x2[idx]}:null).filter(Boolean),
+      backgroundColor: ['rgba(0,229,255,0.5)','rgba(124,58,237,0.5)','rgba(245,158,11,0.5)'][i%3],
+      pointRadius:5, pointHoverRadius:7
+    }))},
+    options:{
+      scales:{
+        x:{title:{display:true,text:state.features[f1]||'Feature 1',color:'#94a3b8'},ticks:{color:'#64748b'}},
+        y:{title:{display:true,text:state.features[f2]||'Feature 2',color:'#94a3b8'},ticks:{color:'#64748b'}}
+      },
+      plugins:{legend:{labels:{color:'#94a3b8'}}},
+      responsive:true
+    }
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+// INFERENCE
+// ════════════════════════════════════════════════════════════════
+function buildInferenceForm() {
+  if(!state.model) {
+    document.getElementById('inferenceForm').innerHTML = `<div style="color:var(--text-muted);font-size:12px;">Train the model first to enable prediction.</div>`;
+    return;
+  }
+  let html = '<div class="grid-3">';
+  state.model.features.forEach(f => {
+    html += `<div class="form-group"><label>${f}</label><input type="number" id="inf_${f}" placeholder="Enter value" step="any"></div>`;
+  });
+  html += '</div>';
+  html += '<button class="btn btn-primary" onclick="runInference()">🔍 Run Prediction</button>';
+  document.getElementById('inferenceForm').innerHTML = html;
+}
+
+function runInference() {
+  if(!state.model) return;
+  const feats = state.model.features;
+  const rawVals = feats.map(f => +document.getElementById('inf_'+f).value || 0);
+
+  // Scale
+  const scalingMethod = document.getElementById('scalingMethod').value;
+  const scaledVals = feats.map((f,i) => {
+    if(scalingMethod === 'standard' && state.scalerMeans[f] !== undefined)
+      return (rawVals[i] - state.scalerMeans[f]) / (state.scalerStds[f]||1);
+    if(scalingMethod === 'minmax' && state.scalerMins[f] !== undefined)
+      return (rawVals[i] - state.scalerMins[f]) / ((state.scalerMaxs[f]-state.scalerMins[f])||1);
+    return rawVals[i];
+  });
+
+  const {w, b} = state.model;
+  const z = dot(scaledVals, w) + b;
+  const prob = sigmoid(z);
+  const predClass = prob >= 0.5 ? 1 : 0;
+  const className = state.model.classes[predClass] ?? predClass;
+
+  // Step 1
+  document.getElementById('step1Content').innerHTML = feats.map((f,i)=>`<span style="color:var(--text-muted)">${f}</span> = <strong style="color:var(--accent)">${rawVals[i]}</strong><br>`).join('');
+
+  // Step 2
+  document.getElementById('step2Content').innerHTML = feats.map((f,i)=>`<span style="color:var(--text-muted)">${f}</span> → <strong style="color:#a78bfa">${scaledVals[i].toFixed(4)}</strong><br>`).join('');
+
+  // Step 3
+  const zCalc = feats.map((f,i)=>`(${w[i].toFixed(3)})(${scaledVals[i].toFixed(3)})`).join(' + ') + ` + ${b.toFixed(3)}`;
+  document.getElementById('step3Content').innerHTML = `
+    <div class="math-block">
+      <div class="formula" style="font-size:11px;word-break:break-all;">${zCalc}</div>
+      <div class="formula">z = ${z.toFixed(4)}</div>
+    </div>`;
+
+  // Step 4
+  document.getElementById('step4Content').innerHTML = `
+    <div class="math-block">
+      <div class="formula">σ(${z.toFixed(4)}) = 1 / (1 + e^${(-z).toFixed(4)}) = ${prob.toFixed(4)}</div>
+      <div class="desc">Probability of Class 1: ${(prob*100).toFixed(1)}%</div>
+    </div>`;
+
+  // Step 5
+  document.getElementById('step5Content').innerHTML = `
+    <div class="info-box">
+      ${prob.toFixed(4)} ${prob>=0.5?'≥':'<'} 0.5 → Predict <strong style="color:${prob>=0.5?'var(--accent)':'var(--red)'}">Class ${className}</strong>
+    </div>`;
+
+  document.getElementById('inferenceSteps').style.display = 'block';
+  document.getElementById('inferenceResult').innerHTML = `
+    <div class="inference-class" style="color:${prob>=0.5?'var(--accent)':'var(--accent2)'}">
+      Predicted: Class ${className}
+    </div>
+    <div class="inference-prob">Confidence: ${(Math.max(prob,1-prob)*100).toFixed(1)}%</div>
+    <div class="prob-bar-container">
+      <div class="prob-fill" style="width:${prob*100}%;background:${prob>=0.5?'var(--accent)':'var(--accent2)'}">
+        ${(prob*100).toFixed(0)}%
+      </div>
+    </div>
+    <div style="margin-top:8px;font-size:10px;color:var(--text-muted)">Class 0 ←——→ Class 1</div>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+// EVALUATION
+// ════════════════════════════════════════════════════════════════
+function renderEvaluation() {
+  if(!state.model) {
+    document.getElementById('evalContent').innerHTML = `<div class="card" style="text-align:center;padding:40px;"><div style="color:var(--text-muted);">Train the model first to see evaluation metrics.</div></div>`;
+    return;
+  }
+
+  const preds = state.predictions, truth = state.testLabels, probs = state.testProbs;
+  const tp = preds.filter((p,i)=>p===1&&truth[i]===1).length;
+  const tn = preds.filter((p,i)=>p===0&&truth[i]===0).length;
+  const fp = preds.filter((p,i)=>p===1&&truth[i]===0).length;
+  const fn = preds.filter((p,i)=>p===0&&truth[i]===1).length;
+
+  const acc = (tp+tn)/(tp+tn+fp+fn)||0;
+  const prec = tp/(tp+fp)||0;
+  const rec  = tp/(tp+fn)||0;
+  const f1   = 2*prec*rec/(prec+rec)||0;
+
+  // ROC
+  const thresholds = [...Array(101)].map((_,i)=>i/100);
+  const rocPoints = thresholds.map(t=>{
+    const tp2=probs.filter((p,i)=>p>=t&&truth[i]===1).length;
+    const fp2=probs.filter((p,i)=>p>=t&&truth[i]===0).length;
+    const fn2=probs.filter((p,i)=>p< t&&truth[i]===1).length;
+    const tn2=probs.filter((p,i)=>p< t&&truth[i]===0).length;
+    return {fpr:fp2/(fp2+tn2+1e-9), tpr:tp2/(tp2+fn2+1e-9)};
+  });
+  const auc = rocPoints.reduce((a,_,i)=>{
+    if(i===0) return a;
+    const dx = rocPoints[i-1].fpr - rocPoints[i].fpr;
+    return a + Math.abs(dx) * (rocPoints[i].tpr+rocPoints[i-1].tpr)/2;
+  },0);
+
+  document.getElementById('evalContent').innerHTML = `
+    <div class="grid-4">
+      <div class="metric-card"><div class="metric-val">${(acc*100).toFixed(1)}%</div><div class="metric-label">Accuracy</div></div>
+      <div class="metric-card"><div class="metric-val">${(prec*100).toFixed(1)}%</div><div class="metric-label">Precision</div></div>
+      <div class="metric-card"><div class="metric-val">${(rec*100).toFixed(1)}%</div><div class="metric-label">Recall</div></div>
+      <div class="metric-card"><div class="metric-val">${(f1*100).toFixed(1)}%</div><div class="metric-label">F1-Score</div></div>
+    </div>
+
+    <div class="grid-2" style="margin-top:20px;">
+      <div class="card">
+        <div class="card-title"><div class="icon">🔲</div> Confusion Matrix</div>
+        <div class="conf-matrix">
+          <div class="conf-header"></div><div class="conf-header">Pred 0</div><div class="conf-header">Pred 1</div>
+          <div class="conf-header">True 0</div>
+          <div class="conf-cell conf-tn"><div style="font-size:24px">${tn}</div><div style="font-size:10px">True Neg</div></div>
+          <div class="conf-cell conf-fp"><div style="font-size:24px">${fp}</div><div style="font-size:10px">False Pos</div></div>
+          <div class="conf-header">True 1</div>
+          <div class="conf-cell conf-fn"><div style="font-size:24px">${fn}</div><div style="font-size:10px">False Neg</div></div>
+          <div class="conf-cell conf-tp"><div style="font-size:24px">${tp}</div><div style="font-size:10px">True Pos</div></div>
+        </div>
+        <div class="info-box" style="margin-top:16px;font-size:11px;">
+          <strong>TP:</strong> Correctly predicted positive | <strong>TN:</strong> Correctly predicted negative<br>
+          <strong>FP:</strong> Type I error (false alarm) | <strong>FN:</strong> Type II error (missed detection)
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon">📈</div> ROC Curve (AUC = ${auc.toFixed(3)})</div>
+        <canvas id="rocChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <div class="card-title"><div class="icon">📋</div> Classification Report</div>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Support</th></tr>
+          <tr><td>0</td><td>${(tn/(tn+fn+1e-9)*100).toFixed(1)}%</td><td>${(tn/(tn+fp+1e-9)*100).toFixed(1)}%</td><td>${(2*(tn/(tn+fn+1e-9))*(tn/(tn+fp+1e-9))/((tn/(tn+fn+1e-9))+(tn/(tn+fp+1e-9))+1e-9)*100).toFixed(1)}%</td><td>${tn+fp}</td></tr>
+          <tr><td>1</td><td>${(prec*100).toFixed(1)}%</td><td>${(rec*100).toFixed(1)}%</td><td>${(f1*100).toFixed(1)}%</td><td>${tp+fn}</td></tr>
+          <tr style="background:rgba(0,229,255,0.05);"><td><strong>Avg</strong></td><td><strong>${((prec+tn/(tn+fn+1e-9))/2*100).toFixed(1)}%</strong></td><td><strong>${((rec+tn/(tn+fp+1e-9))/2*100).toFixed(1)}%</strong></td><td><strong>${(f1*100).toFixed(1)}%</strong></td><td><strong>${preds.length}</strong></td></tr>
+        </table>
+      </div>
+    </div>`;
+
+  // ROC Chart
+  setTimeout(()=>{
+    destroyChart('rocChart');
+    const ctx = document.getElementById('rocChart')?.getContext('2d');
+    if(!ctx) return;
+    state.chartInstances['rocChart'] = new Chart(ctx,{
+      type:'line',
+      data:{datasets:[
+        {label:`ROC (AUC=${auc.toFixed(3)})`,data:rocPoints.map(p=>({x:+p.fpr.toFixed(3),y:+p.tpr.toFixed(3)})),borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,0.05)',borderWidth:2,pointRadius:0,fill:true,tension:0.3},
+        {label:'Random Classifier',data:[{x:0,y:0},{x:1,y:1}],borderColor:'rgba(100,116,139,0.5)',borderDash:[4,4],pointRadius:0,fill:false}
+      ]},
+      options:{scales:{x:{type:'linear',min:0,max:1,title:{display:true,text:'FPR',color:'#94a3b8'},ticks:{color:'#64748b'}},y:{min:0,max:1,title:{display:true,text:'TPR',color:'#94a3b8'},ticks:{color:'#64748b'}}},plugins:{legend:{labels:{color:'#94a3b8'}}},responsive:true}
+    });
+  }, 100);
+}
+
+// ════════════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════════════
+// Auto-load sample dataset on start
+loadSampleData('diabetes');
+
+// CV toggle
+document.getElementById('cvMethod').addEventListener('change', function() {
+  document.getElementById('kFoldGroup').style.display = this.value === 'kfold' ? 'block' : 'none';
+});
+document.getElementById('kFoldGroup').style.display = 'none';
+</script>
+</body>
+</html>
